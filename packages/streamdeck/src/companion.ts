@@ -3,8 +3,13 @@
  * last played track, session stats and a set timer. Polls cheaply (the library
  * only reloads when Rekordbox saves) and tells actions when to redraw.
  */
+import { watch, type FSWatcher } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
+import { ASK_PRESETS } from './ask.js';
 import { k } from './i18n.js';
+import { cueSettings, DEFAULT_CUES, NowPlaying, trackClock, type ClockPhase, type CueSettings, type TrackClock } from './live.js';
+import { MidiBridge, type CompanionEvent } from './midi.js';
 
 export type MixMode = 'best' | 'up' | 'down' | 'same' | 'boost';
 
@@ -135,6 +140,13 @@ export type GlobalSettings = {
   autoFollow?: boolean;
   /** Once a day, check GitHub for a newer release (default on) */
   updateCheck?: boolean;
+  /** Seconds Rekordbox waits before adding a track to history (its "Playback time" preference) */
+  historyLagSec?: number;
+  /** Seconds before the end of a track to turn amber / red */
+  warnSec?: number;
+  dueSec?: number;
+  /** Flash keys when a mix is due */
+  flash?: boolean;
 };
 
 export type Logger = { info(m: string): void; warn(m: string): void; error(m: string): void };
@@ -155,6 +167,10 @@ export class Companion {
   timer = new SetTimer();
   autoFollow = true;
   updateCheck = true;
+  cues: CueSettings = { ...DEFAULT_CUES };
+  nowPlaying = new NowPlaying();
+  /** MIDI groundwork: a no-op output until one is configured (see midi.ts). */
+  midi = new MidiBridge();
   /** Newer release, when the update check found one */
   update: UpdateInfo | null = null;
   private updateChecker: (() => Promise<UpdateInfo | null>) | null = null;
@@ -165,6 +181,15 @@ export class Companion {
   private poll: NodeJS.Timeout | null = null;
   private listeners = new Set<() => void>();
   private ticking: Promise<void> | null = null;
+  private firstTick = true;
+  private watcher: FSWatcher | null = null;
+  private watchTimer: NodeJS.Timeout | null = null;
+  private clockListeners = new Set<() => void>();
+  private clockTimer: NodeJS.Timeout | null = null;
+  private lastPhase: ClockPhase = 'unknown';
+  private lastSetPos = '';
+  private eventListeners = new Set<(e: CompanionEvent) => void>();
+
 
   constructor(private log: Logger, store?: SharedStore, private pollMs = 3000) {
     this.store = store ?? new SharedStore();
@@ -173,6 +198,67 @@ export class Companion {
   onChange(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /** Events for integrations (MIDI bridge, lights). */
+  onEvent(fn: (e: CompanionEvent) => void): () => void {
+    this.eventListeners.add(fn);
+    return () => this.eventListeners.delete(fn);
+  }
+
+  publish(e: CompanionEvent): void {
+    this.midi.handle(e);
+    for (const fn of this.eventListeners) fn(e);
+  }
+
+  /**
+   * Called twice a second while something shows a live clock, so countdowns
+   * move and due cues can flash. Cheap: only clock-driven faces subscribe.
+   */
+  onClock(fn: () => void): () => void {
+    this.clockListeners.add(fn);
+    if (!this.clockTimer) {
+      this.clockTimer = setInterval(() => this.clockTick(), 500);
+      this.clockTimer.unref?.();
+    }
+    return () => {
+      this.clockListeners.delete(fn);
+      if (!this.clockListeners.size && this.clockTimer) {
+        clearInterval(this.clockTimer);
+        this.clockTimer = null;
+      }
+    };
+  }
+
+  private clockTick(): void {
+    this.checkPhase();
+    for (const fn of this.clockListeners) fn();
+  }
+
+  private checkPhase(): void {
+    const phase = this.clock().phase;
+    if (phase !== this.lastPhase) {
+      this.lastPhase = phase;
+      this.publish({ type: 'phase', phase });
+    }
+  }
+
+  /** Where we are in the current track (estimate). */
+  clock(now = Date.now()): TrackClock {
+    const t = this.lastPlayed;
+    return trackClock(t ? this.nowPlaying.startedAt(this.cues.historyLagSec) : null, t?.durationSec ?? 0, now, this.cues);
+  }
+
+  /** True on alternate half-seconds while a mix is due and flashing is on. */
+  pulse(now = Date.now()): boolean {
+    return this.cues.flash && Math.floor(now / 500) % 2 === 0;
+  }
+
+  /** "I just started this track": re-anchor the clock to now. */
+  syncClock(now = Date.now()): void {
+    this.nowPlaying.syncNow(now);
+    this.checkPhase();
+    this.emit();
   }
 
   emit(): void {
@@ -201,6 +287,7 @@ export class Companion {
 
   applySettings(s: GlobalSettings): Promise<void> {
     this.autoFollow = s.autoFollow !== false;
+    this.cues = cueSettings(s);
     const wasChecking = this.updateCheck;
     this.updateCheck = s.updateCheck !== false;
     if (!this.updateCheck) this.update = null;
@@ -210,6 +297,7 @@ export class Companion {
     this.libraryPath = path;
     this.lib?.close();
     this.lib = null;
+    this.unwatch();
     return this.tick();
   }
 
@@ -223,7 +311,43 @@ export class Companion {
   stop(): void {
     if (this.poll) clearInterval(this.poll);
     this.poll = null;
+    this.unwatch();
+    if (this.clockTimer) clearInterval(this.clockTimer);
+    this.clockTimer = null;
   }
+
+  /**
+   * Live updates: watch the library folder so a new history entry shows up as
+   * soon as Rekordbox writes it, instead of waiting for the next poll.
+   */
+  private watchLibrary(dbPath: string): void {
+    this.unwatch();
+    const name = basename(dbPath);
+    try {
+      this.watcher = watch(dirname(dbPath), { persistent: false }, (_ev, file) => {
+        if (file && !String(file).startsWith(name)) return;
+        if (this.watchTimer) clearTimeout(this.watchTimer);
+        // Rekordbox writes in bursts; wait for it to settle.
+        this.watchTimer = setTimeout(() => {
+          this.watchTimer = null;
+          void this.tick();
+        }, 250);
+        this.watchTimer.unref?.();
+      });
+      this.watcher.on('error', () => this.unwatch());
+    } catch (e) {
+      this.log.warn(`Live updates off, polling instead: ${(e as Error).message}`);
+    }
+  }
+
+  private unwatch(): void {
+    this.watcher?.close();
+    this.watcher = null;
+    if (this.watchTimer) clearTimeout(this.watchTimer);
+    this.watchTimer = null;
+  }
+
+
 
   private async ensureLibrary(): Promise<void> {
     if (this.lib) {
@@ -238,6 +362,7 @@ export class Companion {
           this.errorFix = null;
           this.errorCode = null;
           this.log.info(`Loaded ${lib.size} tracks from ${lib.location.dbPath}`);
+          this.watchLibrary(lib.location.dbPath);
         })
         .catch((e: Error) => {
           const problem = explainError(e);
@@ -272,6 +397,11 @@ export class Companion {
       const lp = this.lib?.lastPlayed();
       const changed = (lp?.track.id ?? null) !== (this.lastPlayed?.id ?? null);
       this.lastPlayed = lp ? toPublic(lp.track) : null;
+      const started = this.nowPlaying.update(this.lastPlayed?.id ?? null, this.lib?.lastPlayedAt() ?? null, Date.now(), this.firstTick);
+      if (started && !this.firstTick && this.lastPlayed) {
+        this.publish({ type: 'track-started', trackId: this.lastPlayed.id, bpm: this.lastPlayed.bpm, camelot: this.lastPlayed.camelot });
+      }
+      if (this.lib) this.firstTick = false;
       if (lp && this.lib) {
         const tracks = this.lib.historyTracks(lp.session.id).map(toPublic);
         const ids = tracks.map((t) => t.id);
@@ -288,6 +418,12 @@ export class Companion {
         this.suggestions = this.lastPlayed && this.lib ? pickMix(this.lib, this.lastPlayed.id, 'best', { limit: 8 }).map((s) => s.track) : [];
         this.suggestionIndex = 0;
       }
+      const pos = this.active ? `${this.active.position}/${this.active.tracks.length}` : '';
+      if (pos !== this.lastSetPos) {
+        this.lastSetPos = pos;
+        if (this.active) this.publish({ type: 'set-position', position: this.active.position + 1, total: this.active.tracks.length });
+      }
+      this.checkPhase();
     } catch (e) {
       this.log.error(`tick failed: ${(e as Error).message}`);
     }
@@ -353,12 +489,14 @@ export class Companion {
       fix: this.errorFix,
       autoFollow: this.autoFollow,
       updateCheck: this.updateCheck,
+      cues: this.cues,
       update: this.update ? { latest: this.update.latest, current: this.update.current, url: this.update.url } : null,
       activeSet: this.active ? { name: this.active.name, position: this.active.position + 1, total: this.active.tracks.length } : null,
       lastPlayed: this.lastPlayed ? `${this.lastPlayed.artist} – ${this.lastPlayed.title}` : null,
       sets: this.sets,
       playlists: this.playlists(),
       mixModes: MIX_MODES.map((m) => ({ id: m.id, label: m.label, short: m.short })),
+      presets: ASK_PRESETS,
     };
   }
 }

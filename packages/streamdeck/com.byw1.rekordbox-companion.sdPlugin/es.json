@@ -72,5 +72,24 @@
       }
     }
   },
-  "Localization": {}
+  "Localization": {},
+  "com.byw1.rekordbox-companion.clock": {
+    "Name": "Reloj del tema",
+    "Tooltip": "Cuenta atrás hasta el final del tema que suena, según tu historial. Ámbar cuando se acerca la mezcla, rojo parpadeante cuando toca. Mantén para sincronizar."
+  },
+  "com.byw1.rekordbox-companion.ask": {
+    "Name": "Preguntar a Claude",
+    "Tooltip": "Abre Claude con tu pregunta favorita, rellenada con el tema que suena."
+  },
+  "com.byw1.rekordbox-companion.dial-timeline": {
+    "Name": "Línea de tiempo",
+    "Tooltip": "Stream Deck +: todo tu set como barras de energía en la pantalla táctil, con dónde estás y cuándo mezclar.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Mover cursor",
+        "Push": "Saltar al cursor",
+        "Touch": "Volver al ahora"
+      }
+    }
+  }
 }

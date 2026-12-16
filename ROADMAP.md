@@ -59,12 +59,12 @@ Where Rekordbox Companion is going, and what's already done. Every open item lin
 
 | # | Idea | Status |
 |---|---|---|
-| 27 | Bundled ready-made profile for one-click layouts | 🙋 [#29](https://github.com/byw1/rekordbox-mcp/issues/29) |
-| 28 | Live "now playing" from Rekordbox's history updates | 🚧 [#30](https://github.com/byw1/rekordbox-mcp/issues/30) |
-| 29 | Ask-Claude keys that run your favourite prompt | 🚧 [#31](https://github.com/byw1/rekordbox-mcp/issues/31) |
-| 30 | Visual set timeline on Stream Deck + touch strips | 🚧 [#32](https://github.com/byw1/rekordbox-mcp/issues/32) |
-| 31 | Light and haptic cues when the next transition is due | 🚧 [#33](https://github.com/byw1/rekordbox-mcp/issues/33) |
-| 32 | MIDI bridge as groundwork for controller integrations | 🚧 [#34](https://github.com/byw1/rekordbox-mcp/issues/34) |
+| 27 | Bundled ready-made profile for one-click layouts | 🙋 export from the Stream Deck app ([guide](docs/streamdeck.md#ready-made-profiles)): [#29](https://github.com/byw1/rekordbox-mcp/issues/29) |
+| 28 | Live "now playing" from Rekordbox's history updates | ✅ [#30](https://github.com/byw1/rekordbox-mcp/issues/30) |
+| 29 | Ask-Claude keys that run your favourite prompt | ✅ [#31](https://github.com/byw1/rekordbox-mcp/issues/31) |
+| 30 | Visual set timeline on Stream Deck + touch strips | ✅ [#32](https://github.com/byw1/rekordbox-mcp/issues/32) |
+| 31 | Light and haptic cues when the next transition is due | ✅ [#33](https://github.com/byw1/rekordbox-mcp/issues/33) |
+| 32 | MIDI bridge as groundwork for controller integrations | 📋 groundwork shipped, needs a real MIDI output: [#34](https://github.com/byw1/rekordbox-mcp/issues/34) |
 
 ## 5. Reach and polish
 

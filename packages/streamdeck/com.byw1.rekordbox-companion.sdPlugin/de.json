@@ -72,5 +72,24 @@
       }
     }
   },
-  "Localization": {}
+  "Localization": {},
+  "com.byw1.rekordbox-companion.clock": {
+    "Name": "Track-Uhr",
+    "Tooltip": "Countdown bis zum Ende des laufenden Tracks laut Verlauf. Gelb, wenn der Mix naht, rot blinkend, wenn er fällig ist. Halten zum Abgleichen."
+  },
+  "com.byw1.rekordbox-companion.ask": {
+    "Name": "Claude fragen",
+    "Tooltip": "Öffnet Claude mit deinem Lieblings-Prompt, ausgefüllt mit dem laufenden Track."
+  },
+  "com.byw1.rekordbox-companion.dial-timeline": {
+    "Name": "Set-Zeitleiste",
+    "Tooltip": "Stream Deck +: dein ganzes Set als Energiebalken auf dem Touchstrip, mit Position und Mix-Zeitpunkt.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Cursor bewegen",
+        "Push": "Zum Cursor springen",
+        "Touch": "Zurück zu jetzt"
+      }
+    }
+  }
 }

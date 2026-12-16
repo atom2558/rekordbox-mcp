@@ -72,5 +72,24 @@
       }
     }
   },
-  "Localization": {}
+  "Localization": {},
+  "com.byw1.rekordbox-companion.clock": {
+    "Name": "曲タイマー",
+    "Tooltip": "履歴から再生中の曲の終わりまでをカウントダウン。ミックスが近づくと黄色、時間になると赤く点滅。長押しで同期。"
+  },
+  "com.byw1.rekordbox-companion.ask": {
+    "Name": "Claudeに質問",
+    "Tooltip": "お気に入りのプロンプトに今の曲を差し込んで Claude を開きます。"
+  },
+  "com.byw1.rekordbox-companion.dial-timeline": {
+    "Name": "セットのタイムライン",
+    "Tooltip": "Stream Deck +：セット全体をエネルギーのバーでタッチストリップに表示し、現在位置とミックスのタイミングを示します。",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "カーソル移動",
+        "Push": "カーソルへジャンプ",
+        "Touch": "現在に戻る"
+      }
+    }
+  }
 }

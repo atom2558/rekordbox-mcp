@@ -29,7 +29,7 @@ describe('key translations', () => {
   });
 
   it('key labels fit on a key in every language', () => {
-    const labels = ['lastPlayed', 'nextUp', 'stepBack', 'set', 'mix', 'keyNow', 'setTime', 'paused', 'setTimer', 'session', 'played', 'avgBpm', 'inKey', 'sets'] as const;
+    const labels = ['lastPlayed', 'nextUp', 'stepBack', 'set', 'mix', 'keyNow', 'setTime', 'paused', 'setTimer', 'session', 'played', 'avgBpm', 'inKey', 'sets', 'onAir', 'trackClock', 'trackLeft', 'mixSoon', 'mixNow', 'askClaude'] as const;
     for (const lang of KEY_LANGS) {
       setKeyLang(lang);
       for (const l of labels) expect(textWidth(k(l).toUpperCase()), `${lang}.${l}`).toBeLessThanOrEqual(15);
