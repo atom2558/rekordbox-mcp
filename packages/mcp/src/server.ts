@@ -6,10 +6,12 @@ import { readFile } from 'node:fs/promises';
 import { McpServer } from '@modelcontextprotocol/server';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import * as z from 'zod/v4';
+import { registerEditTools } from './edit-tools.js';
 import { registerDjTools } from './dj-tools.js';
 import {
   diagnoseSetup,
   explainError,
+  type LibraryEditor,
   problemText,
   reportText,
   RekordboxLibrary,
@@ -27,6 +29,8 @@ export interface ServerDeps {
   /** Returns the (lazily opened, auto-refreshed) library. */
   getLibrary: () => Promise<RekordboxLibrary>;
   store: SharedStore;
+  /** Returns the library editor (safe writes with backup/undo). Edit tools are only offered when given. */
+  getEditor?: () => Promise<LibraryEditor>;
   /** Loads the bundled panel HTML. */
   loadPanel: () => Promise<string>;
   /** Folder for exported playlists (defaults to ~/Music/Rekordbox Companion). */
@@ -96,8 +100,10 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions:
-        "Read-only access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
-        'Nothing here can change the Rekordbox library. Track ids returned by one tool can be passed to others. ' +
+        "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
+        'Reading tools never change the library. To change it (playlists, ratings, colours, comments, My Tags), call edit_library to preview, show the user the changes, ' +
+        'and only after they agree call apply_library_edit; Rekordbox must be closed, every write is backed up, and undo_library_edit reverts it. ' +
+        'Track ids returned by one tool can be passed to others. ' +
         'Keys are Camelot codes (8A = A minor). Energy is 1–10 (from the DJ\'s own Energy tags when present, otherwise estimated from genre and BPM). ' +
         'For sets use build_set (energy-curve planning), then plan_transitions for exact mix points. gig_insights learns from past gigs; smart_crates and library_health help dig and tidy. ' +
         'If a tool says the library could not be found or opened, or the user asks whether setup worked, call check_setup and relay its "what to do" in plain words. ' +
@@ -366,6 +372,7 @@ export function createServer(deps: ServerDeps): McpServer {
   );
 
   registerDjTools(server, { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir });
+  if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
 
   return server;
 }

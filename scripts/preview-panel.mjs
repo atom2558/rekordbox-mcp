@@ -37,6 +37,13 @@ const results = {
   gigs: await call('gig_insights'),
   crates: await call('smart_crates'),
 };
+results.changes = await call('edit_library', { changes: [
+  { op: 'createPlaylist', name: 'Sunday Sunset', trackIds: ['1', '2', '3', '4'] },
+  { op: 'renamePlaylist', playlist: 'Bangers', name: 'Big Bangers' },
+  { op: 'setRating', trackIds: ['2', '3'], rating: 4 },
+  { op: 'addMyTag', trackIds: ['2'], tag: 'Warm up' },
+] });
+results.applied = await call('apply_library_edit', { planId: JSON.parse(results.changes.content[0].text).planId });
 await client.close();
 
 const panel = readFileSync(join(root, 'packages/mcp/dist/bundle/server/panel.html'), 'utf8');
