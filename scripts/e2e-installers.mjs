@@ -121,6 +121,8 @@ const TOOL_ARGS = {
   gig_prep: { trackIds: ['1', '2', '3'] },
   repair_library: { action: 'check' },
   usb_library: {},
+  import_playlist: { text: 'Artist - Title\nSomeone - Something', save: false }, // pasted list: no network
+  export_to_usb: { drive: mkdtempSync(join(tmpdir(), 'rbc-stick-')), trackIds: ['1', '2'] }, // plan only: writes nothing without confirm
   find_tracks: { query: 'house 118-130, 3+ stars' },
   similar_tracks: { track: '1', limit: 5 },
   stems_and_loops: { track: '1' },

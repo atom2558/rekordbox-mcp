@@ -6,7 +6,7 @@
  * - Reloads automatically when Rekordbox saves (call `refresh()`; cheap no-op
  *   when nothing changed).
  */
-import { promises as fsp } from 'node:fs';
+import { existsSync, promises as fsp } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { parseAnlz, type AnlzData } from './anlz.js';
 import { EngineClient } from './engine-client.js';
@@ -626,6 +626,23 @@ export class RekordboxLibrary {
     const [d, e] = await Promise.all([fsp.readFile(dat).catch(() => null), fsp.readFile(ext).catch(() => null)]);
     if (!d && !e) return null;
     return parseAnlz(d, e);
+  }
+
+  /** Absolute paths of the track's analysis files (.DAT, .EXT, .2EX) that exist on disk. */
+  analysisFiles(trackId: string): { dat: string | null; ext: string | null; ex2: string | null } {
+    const none = { dat: null, ext: null, ex2: null };
+    const t = this.byId.get(trackId);
+    if (!t?.anlzPath) return none;
+    const share = resolve(this.location.dataDir, 'share');
+    const dat = resolve(share, t.anlzPath.replace(/^[\\/]+/, ''));
+    if (!dat.startsWith(share + sep)) return none;
+    const pick = (p: string): string | null => (existsSync(p) ? p : null);
+    return { dat: pick(dat), ext: pick(dat.replace(/\.DAT$/i, '.EXT')), ex2: pick(dat.replace(/\.DAT$/i, '.2EX')) };
+  }
+
+  /** Folder that holds the library (master.db and the share folder). */
+  get dataDir(): string {
+    return this.location.dataDir;
   }
 
   /** Ranks tracks that mix well after `trackId`. */

@@ -10,6 +10,7 @@ import { registerEditTools } from './edit-tools.js';
 import { registerDjTools } from './dj-tools.js';
 import { registerReliabilityTools } from './reliability-tools.js';
 import { registerGigTools } from './gig-tools.js';
+import { registerCrateTools } from './crate-tools.js';
 import { registerPowerTools } from './power-tools.js';
 import { registerEaseTools } from './ease-tools.js';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
@@ -426,6 +427,7 @@ export function createServer(deps: ServerDeps): McpServer {
   const djCtx = { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir };
   registerDjTools(server, djCtx);
   registerGigTools(server, djCtx);
+  registerCrateTools(server, djCtx);
   registerPowerTools(server, djCtx, deps.getLibrary);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
   if (deps.switchLibrary) {
